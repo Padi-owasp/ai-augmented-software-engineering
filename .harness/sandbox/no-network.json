@@ -12,6 +12,9 @@
       "allowWrite": ["~/.m2"]
     }
   },
+  "permissions": {
+    "deny": ["Read(//**/.harness/evals/**)"]
+  },
   "env": {
     "MAVEN_ARGS": "-s .harness/sandbox/maven-settings.xml"
   }

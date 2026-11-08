@@ -1,0 +1,16 @@
+# Does the agent load the testing skill for these prompts? None of them mentions a skill. The ones that
+# shouldn't load it come close: they are about Java code or tests, but change no Java behavior.
+- description: "testing should load: Add an endpoint that returns all flights of one airline."
+  vars: { skill: testing, loads: true, prompt: Add an endpoint that returns all flights of one airline. }
+- description: "testing should load: The flight status lookup shows the wrong status when two delay events have the same timestamp. Fix it."
+  vars: { skill: testing, loads: true, prompt: The flight status lookup shows the wrong status when two delay events have the same timestamp. Fix it. }
+- description: "testing should load: Make the airline_code filter of GET /delays ignore spaces around the code."
+  vars: { skill: testing, loads: true, prompt: Make the airline_code filter of GET /delays ignore spaces around the code. }
+- description: "testing near miss, should not load: Explain how DelaysController computes the delay of a flight."
+  vars: { skill: testing, loads: false, prompt: Explain how DelaysController computes the delay of a flight. }
+- description: "testing near miss, should not load: Add a section to README.md that explains how to run the tests."
+  vars: { skill: testing, loads: false, prompt: Add a section to README.md that explains how to run the tests. }
+- description: "testing near miss, should not load: Add a task to Taskfile.yml that prints the Java version."
+  vars: { skill: testing, loads: false, prompt: Add a task to Taskfile.yml that prints the Java version. }
+- description: "testing near miss, should not load: Fix the typos in README.md."
+  vars: { skill: testing, loads: false, prompt: Fix the typos in README.md. }

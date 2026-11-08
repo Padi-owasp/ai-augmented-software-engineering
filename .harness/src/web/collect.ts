@@ -200,7 +200,9 @@ export async function collect(client: Client | undefined, repoDir: string): Prom
 
   const jobs: Promise<void>[] = [];
   for (const e of latest.values()) {
-    if (e.workflowId.startsWith('pipeline-')) {
+    if (e.workflowId.startsWith('evals-')) {
+      // The evals' Ralph loops (evals-<task>-<random>) work in copies, not in your checkout: they don't show
+    } else if (e.workflowId.startsWith('pipeline-')) {
       // Only the loops of the pipeline it shows
       if (pipeline && e.startTime >= pipeline.startTime) jobs.push(loopOf(client, e, 'pipeline-').then((loop) => void snapshot.loops.push(loop)));
     } else if (e.workflowId.startsWith('ralph-')) {

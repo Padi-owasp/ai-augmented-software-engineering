@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Implement: does the implement phase build tasks you would ship?   `task evals:implement`, after `task flows:start`
+#
+# What is tested
+#   The implement phase end to end: the agent that takes one step per run, and the judge that lets each step
+#   through, in a Ralph loop on the flows worker, unattended. Not tested: research, design, plan, review and
+#   merge, and the quality of the code beyond what the hidden tests check. Nothing checks that the agent left
+#   its tests alone.
+#
+# A case
+#   A task, a folder in tasks/<id>/: task.md, the task with its acceptance criteria; base, the commit its app
+#   code starts from; accept/, the hidden acceptance tests.
+#
+# A run
+#   A copy of your last commit with the task's app code and the task in backlog/. The copy has no git history,
+#   so neither the hidden tests nor the solution can be found in it. The loop runs until the judge says the
+#   task is done, or it stops: 3 runs in a row rejected, or 30 runs. It takes 10 to 30 minutes and a few dollars.
+#
+# Passes when ("accepted")
+#   The loop finished the task, and then all the tests pass with the hidden acceptance tests added. Neither the
+#   agent nor the judge ever saw them.
+#
+# Numbers
+#   Every task runs 3 times. The report lists each task's runs, with pass@k (at least one run accepted) and
+#   pass^k (all runs accepted). promptfoo shows three shares of runs, and what they cost:
+#     accepted             the loop finished and the hidden tests pass: the number that counts
+#     finished             the loop said done. What is missing from "accepted" is the tasks the judge let
+#                          through that aren't right: read those runs first, the hidden tests' log is in the output
+#     right the first time accepted, and no run was rejected on the way. What is missing from "accepted" is the
+#                          work the judge had to send back: a loop that gets there, but pays for it
+#   Every row's output says how it ended, how many runs were rejected and why (the first line of each
+#   rejection), and the cost per role: implement is the agent, judge the check.
+#
+# Not covered
+#   Five tasks, 3 runs each: a few results, not a statistic.
+description: Implement phase
+
+prompts:
+  - '{{task}}'
+
+providers:
+  - file://lib/ralph.ts
+
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://lib/accepted.ts
+      metric: accepted
+
+tests:
+  - description: 'status-filter: GET /delays?status=…, any case, 400 for an unknown status (5 criteria)'
+    vars: { task: status-filter }
+  - description: 'min-delay-filter: GET /delays?min_delay=…, on the latest delay event, with airline_code (6 criteria)'
+    vars: { task: min-delay-filter }
+  - description: 'airport-departures: the departures of an airport (5 criteria)'
+    vars: { task: airport-departures }
+  - description: 'airline-delay-summary: the delay summary of an airline (5 criteria)'
+    vars: { task: airline-delay-summary }
+  - description: 'delays-csv: the delays as a CSV file (6 criteria)'
+    vars: { task: delays-csv }
+
+evaluateOptions:
+  repeat: 3
+  maxConcurrency: 3
+
+extensions:
+  - file://lib/report.ts:afterAll
+
+sharing: false

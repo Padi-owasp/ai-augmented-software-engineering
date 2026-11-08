@@ -1,0 +1,14 @@
+# Does the agent load the api-design skill for these prompts? None of them mentions a skill. The ones that
+# shouldn't load it come close: they change Java code or the data, but no endpoint, status code or payload.
+- description: "api-design should load: Add an endpoint that returns all flights of one airline."
+  vars: { skill: api-design, loads: true, prompt: Add an endpoint that returns all flights of one airline. }
+- description: "api-design should load: Add paging to GET /delays."
+  vars: { skill: api-design, loads: true, prompt: Add paging to GET /delays. }
+- description: "api-design should load: GET /delays answers 404 for an unknown airline code. Make it answer 400 with an error message that names the code."
+  vars: { skill: api-design, loads: true, prompt: GET /delays answers 404 for an unknown airline code. Make it answer 400 with an error message that names the code. }
+- description: "api-design near miss, should not load: The flight status lookup shows the wrong status when two delay events have the same timestamp. Fix it."
+  vars: { skill: api-design, loads: false, prompt: The flight status lookup shows the wrong status when two delay events have the same timestamp. Fix it. }
+- description: "api-design near miss, should not load: Add an index on delay_events.flight_id in schema.sql."
+  vars: { skill: api-design, loads: false, prompt: Add an index on delay_events.flight_id in schema.sql. }
+- description: "api-design near miss, should not load: Fix the typos in README.md."
+  vars: { skill: api-design, loads: false, prompt: Fix the typos in README.md. }

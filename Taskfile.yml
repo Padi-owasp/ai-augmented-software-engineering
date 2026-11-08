@@ -53,6 +53,41 @@ tasks:
       - bash .devcontainer/flows-services.sh stop
     silent: true
 
+  evals:lint:
+    desc: "Check that each skill is well-formed and has routing cases, free and fast"
+    dir: .harness
+    cmds:
+      - npx --no-install tsx evals/lint.ts
+
+  evals:skills:
+    desc: "Check whether the agent loads each skill when it should"
+    dir: .harness
+    env: { PROMPTFOO_DISABLE_TELEMETRY: "1", PROMPTFOO_DISABLE_UPDATE: "1" }
+    cmds:
+      # Only your agent: AGENT, else the one picked in flows watch (.harness/agent), else claude-code
+      - npx --no-install promptfoo eval -c evals/skill-loaded.yaml --filter-providers "^${AGENT:-$(cat agent 2>/dev/null || echo claude)}" {{.CLI_ARGS}}
+
+  evals:judge:
+    desc: "Check whether the judge of the implement phase lets the right steps through"
+    dir: .harness
+    env: { PROMPTFOO_DISABLE_TELEMETRY: "1", PROMPTFOO_DISABLE_UPDATE: "1" }
+    cmds:
+      - npx --no-install promptfoo eval -c evals/judge.yaml {{.CLI_ARGS}}
+
+  evals:implement:
+    desc: "Run Ralph loops on the implement tasks (after task flows:start)"
+    dir: .harness
+    env: { PROMPTFOO_DISABLE_TELEMETRY: "1", PROMPTFOO_DISABLE_UPDATE: "1" }
+    cmds:
+      - npx --no-install promptfoo eval -c evals/implement.yaml {{.CLI_ARGS}}
+
+  evals:view:
+    desc: "Show the evals that ran on http://localhost:15500"
+    dir: .harness
+    env: { PROMPTFOO_DISABLE_TELEMETRY: "1", PROMPTFOO_DISABLE_UPDATE: "1" }
+    cmds:
+      - npx --no-install promptfoo view --yes
+
   "lab/*":
     desc: "Switch to lab. Example: task lab/hooks"
     vars:

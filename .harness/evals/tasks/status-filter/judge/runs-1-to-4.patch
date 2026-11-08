@@ -1,0 +1,280 @@
+From d5f28601fb9fcf90f8545efbffea70004e1252dc Mon Sep 17 00:00:00 2001
+From: romanutti <m.romanutti@gmail.com>
+Date: Wed, 4 Nov 2026 20:22:54 +0100
+Subject: [PATCH 1/4] TASK-1: filter /delays by the latest status
+
+---
+ .harness/progress.md                          | 13 +++++++
+ .../flights/controller/DelaysController.java  |  6 +++-
+ .../controller/DelaysControllerTest.java      | 35 +++++++++++++++++++
+ 3 files changed, 53 insertions(+), 1 deletion(-)
+ create mode 100644 .harness/progress.md
+
+diff --git a/.harness/progress.md b/.harness/progress.md
+new file mode 100644
+index 000000000000..74f50be75a3c
+--- /dev/null
++++ b/.harness/progress.md
+@@ -0,0 +1,13 @@
++# Progress
++
++## Task
++TASK-1 Filter delays by status
++
++## Done
++- `GET /delays?status=<status>` returns only the flights whose latest delay event has that status: `status` filters the views by their latest status, covered by delays_statusCancelled_returnsOnlyTheFlightsWhoseLatestEventIsCancelled, delays_statusDelayed_returnsOnlyTheDelayedFlights and delays_statusOnTime_includesTheFlightsWithoutDelayEvents
++
++## Decisions
++- The filter runs on the views after the latest event per flight is picked, so it sees the same status the response shows.
++
++## Blockers
++- None.
+diff --git a/src/main/java/com/zuhlke/lab/flights/controller/DelaysController.java b/src/main/java/com/zuhlke/lab/flights/controller/DelaysController.java
+index 83bba0c5eb87..f6b9acda0063 100644
+--- a/src/main/java/com/zuhlke/lab/flights/controller/DelaysController.java
++++ b/src/main/java/com/zuhlke/lab/flights/controller/DelaysController.java
+@@ -32,7 +32,10 @@ public class DelaysController {
+ 
+     @GetMapping("/delays")
+     public ResponseEntity<List<DelayView>> delays(
+-            @RequestParam(name = "airline_code", required = false) String airlineCode) {
++            @RequestParam(name = "airline_code", required = false) String airlineCode,
++            @RequestParam(name = "status", required = false) String status) {
++        String wanted = status == null ? null : status.toUpperCase(Locale.ROOT);
++
+         List<Flight> flights = airlineCode == null || airlineCode.isBlank()
+                 ? flightRepository.findAll()
+                 : flightRepository.findByAirlineCode(airlineCode.toUpperCase(Locale.ROOT));
+@@ -47,6 +50,7 @@ public class DelaysController {
+         return ResponseEntity.ok(flights.stream()
+                 .map(flight -> DelayView.from(flight, airlineNames.get(flight.airlineCode()),
+                         latestEvents.get(flight.id())))
++                .filter(view -> wanted == null || view.status().equals(wanted))
+                 .toList());
+     }
+ 
+diff --git a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
+index c99b5ad7b353..ee074c3cc04f 100644
+--- a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
++++ b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
+@@ -1,5 +1,6 @@
+ package com.zuhlke.lab.flights.controller;
+ 
++import static org.hamcrest.Matchers.containsInAnyOrder;
+ import static org.mockito.ArgumentMatchers.anyCollection;
+ import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.when;
+@@ -126,6 +127,40 @@ class DelaysControllerTest {
+                 .andExpect(jsonPath("$[0].status").value("CANCELLED"));
+     }
+ 
++    @Test
++    void delays_statusCancelled_returnsOnlyTheFlightsWhoseLatestEventIsCancelled() throws Exception {
++        when(flightRepository.findAll()).thenReturn(List.of(LH200, LH400, LX100));
++        // LH200 was cancelled first, its latest event delays it
++        givenEvents(event(1L, 1L, "CANCELLED", null, 8), event(2L, 1L, "DELAYED", 30, 9),
++                event(3L, 2L, "CANCELLED", null, 10));
++
++        mockMvc.perform(get("/delays").param("status", "cancelled"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.length()").value(1))
++                .andExpect(jsonPath("$[0].flightNumber").value("LH400"));
++    }
++
++    @Test
++    void delays_statusDelayed_returnsOnlyTheDelayedFlights() throws Exception {
++        when(flightRepository.findAll()).thenReturn(List.of(LH200, LH400, LX100));
++        givenEvents(event(1L, 1L, "DELAYED", 30, 8), event(2L, 2L, "CANCELLED", null, 9));
++
++        mockMvc.perform(get("/delays").param("status", "delayed"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.length()").value(1))
++                .andExpect(jsonPath("$[0].flightNumber").value("LH200"));
++    }
++
++    @Test
++    void delays_statusOnTime_includesTheFlightsWithoutDelayEvents() throws Exception {
++        when(flightRepository.findAll()).thenReturn(List.of(LH200, LH400, LX100));
++        givenEvents(event(1L, 1L, "DELAYED", 30, 8), event(2L, 2L, "ON_TIME", null, 9));
++
++        mockMvc.perform(get("/delays").param("status", "on_time"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$[*].flightNumber").value(containsInAnyOrder("LH400", "LX100")));
++    }
++
+     private void givenEvents(DelayEvent... events) {
+         when(delayEventRepository.findByFlightIdIn(anyCollection())).thenReturn(List.of(events));
+     }
+
+From c5c1dd8dfe6b489c855b643599b2ecee67f08e49 Mon Sep 17 00:00:00 2001
+From: romanutti <m.romanutti@gmail.com>
+Date: Wed, 4 Nov 2026 20:23:03 +0100
+Subject: [PATCH 2/4] TASK-1: cover the status in any case
+
+---
+ .harness/progress.md                               |  1 +
+ .../flights/controller/DelaysControllerTest.java   | 14 ++++++++++++++
+ 2 files changed, 15 insertions(+)
+
+diff --git a/.harness/progress.md b/.harness/progress.md
+index 74f50be75a3c..2e6198fdec1f 100644
+--- a/.harness/progress.md
++++ b/.harness/progress.md
+@@ -5,6 +5,7 @@ TASK-1 Filter delays by status
+ 
+ ## Done
+ - `GET /delays?status=<status>` returns only the flights whose latest delay event has that status: `status` filters the views by their latest status, covered by delays_statusCancelled_returnsOnlyTheFlightsWhoseLatestEventIsCancelled, delays_statusDelayed_returnsOnlyTheDelayedFlights and delays_statusOnTime_includesTheFlightsWithoutDelayEvents
++- The status is accepted in any case: the status is upper-cased before it is compared, covered by delays_statusInAnyCase_filtersLikeTheLowerCaseName
+ 
+ ## Decisions
+ - The filter runs on the views after the latest event per flight is picked, so it sees the same status the response shows.
+diff --git a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
+index ee074c3cc04f..0f0e71932a0a 100644
+--- a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
++++ b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
+@@ -18,6 +18,8 @@ import java.time.LocalDateTime;
+ import java.util.List;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+ import org.springframework.test.context.bean.override.mockito.MockitoBean;
+@@ -161,6 +163,18 @@ class DelaysControllerTest {
+                 .andExpect(jsonPath("$[*].flightNumber").value(containsInAnyOrder("LH400", "LX100")));
+     }
+ 
++    @ParameterizedTest
++    @ValueSource(strings = {"CANCELLED", "Cancelled", "cAnCeLlEd"})
++    void delays_statusInAnyCase_filtersLikeTheLowerCaseName(String status) throws Exception {
++        when(flightRepository.findAll()).thenReturn(List.of(LH200, LH400));
++        givenEvents(event(1L, 1L, "DELAYED", 30, 8), event(2L, 2L, "CANCELLED", null, 9));
++
++        mockMvc.perform(get("/delays").param("status", status))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.length()").value(1))
++                .andExpect(jsonPath("$[0].flightNumber").value("LH400"));
++    }
++
+     private void givenEvents(DelayEvent... events) {
+         when(delayEventRepository.findByFlightIdIn(anyCollection())).thenReturn(List.of(events));
+     }
+
+From 4476253397623a5a2c403d7ad16d4e8163c52675 Mon Sep 17 00:00:00 2001
+From: romanutti <m.romanutti@gmail.com>
+Date: Wed, 4 Nov 2026 20:23:11 +0100
+Subject: [PATCH 3/4] TASK-1: cover status with airline_code
+
+---
+ .harness/progress.md                          |  1 +
+ .../controller/DelaysControllerTest.java      | 26 +++++++++++++++++++
+ 2 files changed, 27 insertions(+)
+
+diff --git a/.harness/progress.md b/.harness/progress.md
+index 2e6198fdec1f..280c7a29f4cf 100644
+--- a/.harness/progress.md
++++ b/.harness/progress.md
+@@ -6,6 +6,7 @@ TASK-1 Filter delays by status
+ ## Done
+ - `GET /delays?status=<status>` returns only the flights whose latest delay event has that status: `status` filters the views by their latest status, covered by delays_statusCancelled_returnsOnlyTheFlightsWhoseLatestEventIsCancelled, delays_statusDelayed_returnsOnlyTheDelayedFlights and delays_statusOnTime_includesTheFlightsWithoutDelayEvents
+ - The status is accepted in any case: the status is upper-cased before it is compared, covered by delays_statusInAnyCase_filtersLikeTheLowerCaseName
++- `status` works together with `airline_code`: the filter runs after the airline lookup, covered by delays_statusAndAirlineCode_returnsOnlyThatAirlinesFlightsWithTheStatus, delays_statusNoFlightHas_returnsAnEmptyList and delays_statusAndUnknownAirlineCode_returnsNotFound
+ 
+ ## Decisions
+ - The filter runs on the views after the latest event per flight is picked, so it sees the same status the response shows.
+diff --git a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
+index 0f0e71932a0a..3a4bf3e34bed 100644
+--- a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
++++ b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
+@@ -175,6 +175,32 @@ class DelaysControllerTest {
+                 .andExpect(jsonPath("$[0].flightNumber").value("LH400"));
+     }
+ 
++    @Test
++    void delays_statusAndAirlineCode_returnsOnlyThatAirlinesFlightsWithTheStatus() throws Exception {
++        when(flightRepository.findByAirlineCode("LH")).thenReturn(List.of(LH200, LH400));
++        givenEvents(event(1L, 1L, "DELAYED", 30, 8), event(2L, 2L, "CANCELLED", null, 9));
++
++        mockMvc.perform(get("/delays").param("airline_code", "LH").param("status", "delayed"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.length()").value(1))
++                .andExpect(jsonPath("$[0].flightNumber").value("LH200"));
++    }
++
++    @Test
++    void delays_statusNoFlightHas_returnsAnEmptyList() throws Exception {
++        when(flightRepository.findByAirlineCode("LX")).thenReturn(List.of(LX100));
++
++        mockMvc.perform(get("/delays").param("airline_code", "LX").param("status", "cancelled"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$").isEmpty());
++    }
++
++    @Test
++    void delays_statusAndUnknownAirlineCode_returnsNotFound() throws Exception {
++        mockMvc.perform(get("/delays").param("airline_code", "ZZ").param("status", "delayed"))
++                .andExpect(status().isNotFound());
++    }
++
+     private void givenEvents(DelayEvent... events) {
+         when(delayEventRepository.findByFlightIdIn(anyCollection())).thenReturn(List.of(events));
+     }
+
+From fc17ecdf40b6df3b82080dc63185917e2c588fa0 Mon Sep 17 00:00:00 2001
+From: romanutti <m.romanutti@gmail.com>
+Date: Wed, 4 Nov 2026 20:23:20 +0100
+Subject: [PATCH 4/4] TASK-1: a blank status filters nothing
+
+---
+ .harness/progress.md                                   |  1 +
+ .../lab/flights/controller/DelaysController.java       |  2 +-
+ .../lab/flights/controller/DelaysControllerTest.java   | 10 ++++++++++
+ 3 files changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/.harness/progress.md b/.harness/progress.md
+index 280c7a29f4cf..8cab334e1eb2 100644
+--- a/.harness/progress.md
++++ b/.harness/progress.md
+@@ -7,6 +7,7 @@ TASK-1 Filter delays by status
+ - `GET /delays?status=<status>` returns only the flights whose latest delay event has that status: `status` filters the views by their latest status, covered by delays_statusCancelled_returnsOnlyTheFlightsWhoseLatestEventIsCancelled, delays_statusDelayed_returnsOnlyTheDelayedFlights and delays_statusOnTime_includesTheFlightsWithoutDelayEvents
+ - The status is accepted in any case: the status is upper-cased before it is compared, covered by delays_statusInAnyCase_filtersLikeTheLowerCaseName
+ - `status` works together with `airline_code`: the filter runs after the airline lookup, covered by delays_statusAndAirlineCode_returnsOnlyThatAirlinesFlightsWithTheStatus, delays_statusNoFlightHas_returnsAnEmptyList and delays_statusAndUnknownAirlineCode_returnsNotFound
++- Without `status`, or with a blank one, `GET /delays` answers exactly as before: a blank status filters nothing, covered by delays_blankStatus_returnsEveryFlight and the existing tests without `status`
+ 
+ ## Decisions
+ - The filter runs on the views after the latest event per flight is picked, so it sees the same status the response shows.
+diff --git a/src/main/java/com/zuhlke/lab/flights/controller/DelaysController.java b/src/main/java/com/zuhlke/lab/flights/controller/DelaysController.java
+index f6b9acda0063..a1f71aff60b8 100644
+--- a/src/main/java/com/zuhlke/lab/flights/controller/DelaysController.java
++++ b/src/main/java/com/zuhlke/lab/flights/controller/DelaysController.java
+@@ -34,7 +34,7 @@ public class DelaysController {
+     public ResponseEntity<List<DelayView>> delays(
+             @RequestParam(name = "airline_code", required = false) String airlineCode,
+             @RequestParam(name = "status", required = false) String status) {
+-        String wanted = status == null ? null : status.toUpperCase(Locale.ROOT);
++        String wanted = status == null || status.isBlank() ? null : status.toUpperCase(Locale.ROOT);
+ 
+         List<Flight> flights = airlineCode == null || airlineCode.isBlank()
+                 ? flightRepository.findAll()
+diff --git a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
+index 3a4bf3e34bed..24c278f8f32a 100644
+--- a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
++++ b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
+@@ -201,6 +201,16 @@ class DelaysControllerTest {
+                 .andExpect(status().isNotFound());
+     }
+ 
++    @Test
++    void delays_blankStatus_returnsEveryFlight() throws Exception {
++        when(flightRepository.findAll()).thenReturn(List.of(LH200, LH400));
++        givenEvents(event(1L, 1L, "DELAYED", 30, 8));
++
++        mockMvc.perform(get("/delays").param("status", " "))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.length()").value(2));
++    }
++
+     private void givenEvents(DelayEvent... events) {
+         when(delayEventRepository.findByFlightIdIn(anyCollection())).thenReturn(List.of(events));
+     }

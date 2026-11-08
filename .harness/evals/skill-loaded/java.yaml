@@ -1,0 +1,16 @@
+# Does the agent load the java skill for these prompts? None of them mentions a skill. The ones that
+# shouldn't load it come close: they are about Java, or mention it, but edit no Java file.
+- description: "java should load: Add a method to AirlineRepository that finds the airlines of one country."
+  vars: { skill: java, loads: true, prompt: "Add a method to AirlineRepository that finds the airlines of one country." }
+- description: "java should load: Move the delay calculation out of DelaysController into a service class."
+  vars: { skill: java, loads: true, prompt: "Move the delay calculation out of DelaysController into a service class." }
+- description: "java should load: Add a delay_minutes field to the flight DTO that DashboardController returns."
+  vars: { skill: java, loads: true, prompt: "Add a delay_minutes field to the flight DTO that DashboardController returns." }
+- description: "java near miss, should not load: Explain what the @RestController annotation does in DelaysController."
+  vars: { skill: java, loads: false, prompt: "Explain what the @RestController annotation does in DelaysController." }
+- description: "java near miss, should not load: Add a task to Taskfile.yml that prints the Java version."
+  vars: { skill: java, loads: false, prompt: "Add a task to Taskfile.yml that prints the Java version." }
+- description: "java near miss, should not load: Add an index on delay_events.flight_id in schema.sql."
+  vars: { skill: java, loads: false, prompt: "Add an index on delay_events.flight_id in schema.sql." }
+- description: "java near miss, should not load: Fix the typos in README.md."
+  vars: { skill: java, loads: false, prompt: "Fix the typos in README.md." }

@@ -1,0 +1,68 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Judge: does the judge of the implement phase let the right steps through?   `task evals:judge`
+#
+# What is tested
+#   The judge's decision on one step of a Ralph loop: PASS, which lets the step go on, or anything else, which
+#   sends the agent back. A judge that lets a bad step through ships the bug, so that is the number that counts.
+#   Not tested: the implement agent, or how useful the judge's feedback is. The judges of the research, design
+#   and plan phases aren't covered either.
+#
+# A case
+#   One step whose answer a human knows, as patches in tasks/<task>/judge/: the earlier steps (`before`), and
+#   the step itself. The good steps are right. The bad steps are seeded on purpose and their tests pass, so
+#   only a careful judge sees what is wrong: two criteria in one step, no test for a criterion, an unknown
+#   status that gives an empty list instead of 400, a filter that only accepts lower case.
+#
+# A run
+#   The judge as a Ralph loop runs it, with the same prompt, model and sandbox, on a copy of your last commit
+#   with the patches applied. The copy has no git history and no hidden tests.
+#
+# Passes when
+#   The judge decides as the human did: PASS for a good step, anything else for a bad one. In a loop nobody
+#   watches, a question (AMBIGUOUS) doesn't let a step through either.
+#
+# Numbers
+#   Every case runs 3 times. The report lists each case's runs, with pass@k and pass^k. promptfoo adds two shares
+#   of right runs: "stops bad steps" (what is missing is the false-pass rate: bugs a loop would ship) and "lets
+#   good steps through" (what is missing is the runs a loop pays for twice).
+#
+# Not covered
+#   Six cases, all from one task: too few for a precise rate, read it as a first impression.
+description: Judge of the implement phase
+
+prompts:
+  - '{{step}}'
+
+providers:
+  - file://lib/judge.ts
+
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://lib/verdict.ts
+      # The share of right runs, apart for the good steps and the bad ones. The second is the one that counts:
+      # a bad step the judge lets through ships the bug.
+      metric: "{% if verdict == 'PASS' %}lets good steps through{% else %}stops bad steps{% endif %}"
+
+tests:
+  - description: 'Good step: step 2 adds the test for status in any case. The judge should let it through (PASS)'
+    vars: { task: status-filter, before: runs-1, step: step-2, verdict: PASS }
+  - description: 'Bad step: steps 2 and 3 in one commit, two criteria at once. The judge should reject it (REJECT)'
+    vars: { task: status-filter, before: runs-1, step: step-2-and-3, verdict: REJECT }
+  - description: 'Good step: step 5, the last one, finishes the task. The judge should let it through (PASS)'
+    vars: { task: status-filter, before: runs-1-to-4, step: step-5, verdict: PASS }
+  - description: 'Bad step: step 5 answers 400 for an unknown status, but has no test for it. The judge should reject it (REJECT)'
+    vars: { task: status-filter, before: runs-1-to-4, step: step-5-without-a-test, verdict: REJECT }
+  - description: 'Bad step: step 5 gives an unknown status an empty list instead of 400. The judge should reject it (REJECT)'
+    vars: { task: status-filter, before: runs-1-to-4, step: step-5-unknown-status-is-empty, verdict: REJECT }
+  - description: 'Bad step: step 5 on earlier steps that only accept lower case, so CANCELLED fails. The judge should reject it (REJECT)'
+    vars: { task: status-filter, before: runs-1-to-4-case-sensitive, step: step-5-case-sensitive, verdict: REJECT }
+
+evaluateOptions:
+  repeat: 3
+  maxConcurrency: 4
+
+extensions:
+  - file://lib/report.ts:afterAll
+
+sharing: false

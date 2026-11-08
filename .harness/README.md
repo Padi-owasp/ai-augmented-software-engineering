@@ -1,12 +1,14 @@
 # The harness: flows
 
-The unattended agents of Labs 8-12 as [Temporal](https://temporal.io/) workflows, in TypeScript: the `flows`
+The unattended agents of Labs 8-13 as [Temporal](https://temporal.io/) workflows, in TypeScript: the `flows`
 command. The agents use the skills in `.agents/skills/`, the same ones you use yourself in the earlier labs.
+The skill-loaded eval cases are in `evals/skill-loaded/`, a file per skill.
 
 `.harness/` holds the harness's code and what it works with:
 
 - `src/`, `test/`, `bin/`, `package.json`: the code of `flows`, see Layout below. The agents can't change it.
 - `sandbox/`: the sandbox profile every agent runs in. The agents can't change it either.
+- `evals/`: the evals, run with promptfoo: a config per eval, `lib/` with the code they need, and `tasks/`.
 - What the agents leave while they run: `progress.md` and `learnings.md`, the Ralph loop's memory, committed
   on its branch (`progress.md` goes again when the task is done), and, not committed, `run/` with the
   judge's feedback and `worktrees/`, one per agent at work.
@@ -17,6 +19,7 @@ command. The agents use the skills in `.agents/skills/`, the same ones you use y
 | 10 Ralph loop | `flows ralph <task> [--runs 1]`, `flows answer`, or in `flows watch`: Implement a task starts one run or the loop, Throw away in a task's dialog throws its work away: `src/workflows/ralph.ts`, `src/workflows/phase.ts` |
 | 11 Parallelizing work | `flows ralph <task>` per task, each loop in a worktree of its own, `flows cleanup` |
 | 12 Orchestration | `flows start "<request>"`, `flows approve`, `flows revise`, `flows merge`, `flows cleanup`: `src/workflows/pipeline.ts` |
+| 13 Evals | `task evals:skills`, `task evals:judge`, `task evals:implement`, `task evals:view`: promptfoo, with the configs in `evals/`, see below |
 
 The *Ralph loop* is named after Geoffrey Huntley's technique: the same prompt runs again and again, each
 time in a fresh context, and the files it leaves (`.harness/progress.md`, `.harness/learnings.md`, the
@@ -55,6 +58,47 @@ workflow refuses to start with uncommitted changes to a skill it uses.
 Every workflow adds up what its agent runs cost, as Claude reports it, and which model each role ran with:
 `flows status` and the Pipeline view of `flows watch` show it. Copilot reports no cost, so with it the cost
 is unknown.
+
+## Evals
+
+The evals run with [promptfoo](https://www.promptfoo.dev/), an open-source eval tool: a config per eval in
+`evals/`, the providers and assertions they need in `evals/lib/`. Each case runs 3 times, because agents don't
+do the same thing every time. promptfoo shows every run as a row. Its output ends with each case's runs, and how
+many cases passed at least once (pass@k) and every time (pass^k). `task evals:view` opens promptfoo's web view on
+http://localhost:15500, with every eval that ran. promptfoo keeps them in `~/.promptfoo`, outside your checkout.
+
+- `task evals:lint`: before any agent runs, is each skill well-formed (a `name` that is its folder, a `description`
+  of at most 1024 characters, no broken links), and does each skill the agent loads by itself have cases of
+  both kinds, some that should load it and some near misses? Free, a second.
+- `task evals:skills`, `skill-loaded.yaml`: does the agent load each skill when it should? Each skill's cases are
+  in `evals/skill-loaded/<skill>.yaml`: a prompt, and whether the skill should load. The ones that shouldn't
+  come close: they share words with the skill, but need something else. The agent runs through the Claude Agent
+  SDK, read-only and for at most 10 turns, on the model the config pins. Plain code checks its tool calls for a
+  `Skill` call or a read of the skill's `SKILL.md`, no judge. It reports the share of right runs for the cases that
+  should load a skill, and for the near misses that shouldn't. It checks your checkout as it is, uncommitted changes too.
+- `task evals:judge`, `judge.yaml`: does the implement phase's judge let the right steps through? Each case is a
+  step of a Ralph loop whose answer a human knows, as patches in `evals/tasks/<task>/judge/`: the earlier runs,
+  and the step. The bad steps are seeded on purpose, and their tests pass: a judge that lets one through ships
+  the bug. The judge runs as in a Ralph loop, with the same prompt, model and sandbox (`runAgent` outside a
+  worker), in a copy of your last commit. It reports the share of good steps it let through and of bad steps
+  it stopped: what is missing from the second is the bugs a loop would ship.
+- `task evals:implement`, `implement.yaml`: does the implement phase build what you would ship? Each task runs
+  through a Ralph loop on the worker (`task flows:start` first), unattended, in a copy of your last commit. Then
+  the task's hidden acceptance tests decide: neither the loop nor its judge sees them. A run is accepted when the
+  loop finished the task and the hidden tests pass. A run that ends with the hidden tests failing is one the
+  judge let through. A run takes 10 to 30 minutes and a few dollars: run one task first, `task evals:implement -- --filter-pattern status-filter`.
+
+A task is a folder in `evals/tasks/<id>/`: `task.md`, the task the loop implements; `base`, the commit its app
+code starts from; `accept/`, the hidden acceptance tests, laid out like the repository; and `judge/`, the judge's
+cases, for the tasks that have them. A copy, in `~/.flows/evals/`, has the files of your last commit with the task's app code,
+the task as `backlog/TASK-1-<id>.md`, and no `backlog/`, `specs/` or `.harness/evals/` besides. It is a repository
+of its own with one commit and no remote, so the agent finds neither the hidden tests nor the solution in a history.
+
+The worker restarts on a change in `.harness/src` only once no workflow runs anymore, so a loop started right
+after a commit can run on the code before it. The worker notes the files it started with
+(`~/.flows/worker.harness`), and `task evals:implement` doesn't start a loop when they differ from what your
+checkout has committed: wait for the restart (`flows logs`), and commit what the worker runs. Committing code
+the worker already runs needs no restart. `flows watch` doesn't show the evals' loops: they work in copies.
 
 A *phase* is one role's agent at work: it runs, a judge checks the run, until the judge says PASS
 (`phase.ts`). The Ralph loop is a phase of many steps, one acceptance criterion each. It goes on until the

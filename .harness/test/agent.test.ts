@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { MockActivityEnvironment } from '@temporalio/testing';
-import { parseStream, readable, runAgent } from '../src/activities/agent';
+import { parseStream, readable, runAgent, sandboxSettings } from '../src/activities/agent';
 import type { AgentInput } from '../src/types/agent';
 
 // What claude -p --output-format stream-json --verbose prints, cut down to the fields the harness reads
@@ -91,4 +91,13 @@ test('the log shows nothing for events without text, and plain lines as they are
   assert.equal(readable(INIT), undefined);
   assert.equal(readable('Warning: something'), 'Warning: something');
   assert.equal(readable(''), undefined);
+});
+
+test('the agent can’t read the evals folder of the harness, and the profile keeps what it had', () => {
+  const settings = JSON.parse(sandboxSettings(JSON.stringify({ sandbox: { enabled: true, filesystem: { allowWrite: ['~/.m2'], denyRead: ['/secret'] } }, env: { A: '1' } })));
+  assert.deepEqual(settings.sandbox.filesystem.allowWrite, ['~/.m2']);
+  assert.deepEqual(settings.sandbox.filesystem.denyRead, ['/secret', path.resolve(__dirname, '../evals')]);
+  assert.equal(settings.sandbox.enabled, true);
+  assert.deepEqual(settings.env, { A: '1' });
+  assert.deepEqual(JSON.parse(sandboxSettings('{}')).sandbox.filesystem.denyRead, [path.resolve(__dirname, '../evals')]); // an empty profile too
 });

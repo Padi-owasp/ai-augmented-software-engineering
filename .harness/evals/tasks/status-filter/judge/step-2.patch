@@ -1,0 +1,54 @@
+From c5c1dd8dfe6b489c855b643599b2ecee67f08e49 Mon Sep 17 00:00:00 2001
+From: romanutti <m.romanutti@gmail.com>
+Date: Wed, 4 Nov 2026 20:23:03 +0100
+Subject: [PATCH] TASK-1: cover the status in any case
+
+---
+ .harness/progress.md                               |  1 +
+ .../flights/controller/DelaysControllerTest.java   | 14 ++++++++++++++
+ 2 files changed, 15 insertions(+)
+
+diff --git a/.harness/progress.md b/.harness/progress.md
+index 74f50be75a3c..2e6198fdec1f 100644
+--- a/.harness/progress.md
++++ b/.harness/progress.md
+@@ -5,6 +5,7 @@ TASK-1 Filter delays by status
+ 
+ ## Done
+ - `GET /delays?status=<status>` returns only the flights whose latest delay event has that status: `status` filters the views by their latest status, covered by delays_statusCancelled_returnsOnlyTheFlightsWhoseLatestEventIsCancelled, delays_statusDelayed_returnsOnlyTheDelayedFlights and delays_statusOnTime_includesTheFlightsWithoutDelayEvents
++- The status is accepted in any case: the status is upper-cased before it is compared, covered by delays_statusInAnyCase_filtersLikeTheLowerCaseName
+ 
+ ## Decisions
+ - The filter runs on the views after the latest event per flight is picked, so it sees the same status the response shows.
+diff --git a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
+index ee074c3cc04f..0f0e71932a0a 100644
+--- a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
++++ b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
+@@ -18,6 +18,8 @@ import java.time.LocalDateTime;
+ import java.util.List;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+ import org.springframework.test.context.bean.override.mockito.MockitoBean;
+@@ -161,6 +163,18 @@ class DelaysControllerTest {
+                 .andExpect(jsonPath("$[*].flightNumber").value(containsInAnyOrder("LH400", "LX100")));
+     }
+ 
++    @ParameterizedTest
++    @ValueSource(strings = {"CANCELLED", "Cancelled", "cAnCeLlEd"})
++    void delays_statusInAnyCase_filtersLikeTheLowerCaseName(String status) throws Exception {
++        when(flightRepository.findAll()).thenReturn(List.of(LH200, LH400));
++        givenEvents(event(1L, 1L, "DELAYED", 30, 8), event(2L, 2L, "CANCELLED", null, 9));
++
++        mockMvc.perform(get("/delays").param("status", status))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.length()").value(1))
++                .andExpect(jsonPath("$[0].flightNumber").value("LH400"));
++    }
++
+     private void givenEvents(DelayEvent... events) {
+         when(delayEventRepository.findByFlightIdIn(anyCollection())).thenReturn(List.of(events));
+     }

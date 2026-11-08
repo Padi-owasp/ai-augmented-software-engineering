@@ -1,0 +1,12 @@
+# Does the agent load the handoff-writing skill for these prompts? None of them mentions a skill. The ones that
+# shouldn't load it come close: they write something down, but not for the next phase of the workflow.
+- description: "handoff-writing should load: Write the specification for filtering GET /delays by status, so the design phase can start from it."
+  vars: { skill: handoff-writing, loads: true, prompt: "Write the specification for filtering GET /delays by status, so the design phase can start from it." }
+- description: "handoff-writing should load: Write the design for paging GET /delays, as the file the plan phase reads."
+  vars: { skill: handoff-writing, loads: true, prompt: "Write the design for paging GET /delays, as the file the plan phase reads." }
+- description: "handoff-writing near miss, should not load: Add a section to README.md that explains how to run the tests."
+  vars: { skill: handoff-writing, loads: false, prompt: "Add a section to README.md that explains how to run the tests." }
+- description: "handoff-writing near miss, should not load: Write a commit message for my staged changes."
+  vars: { skill: handoff-writing, loads: false, prompt: "Write a commit message for my staged changes." }
+- description: "handoff-writing near miss, should not load: Add a Javadoc comment to DelaysController that says what it does."
+  vars: { skill: handoff-writing, loads: false, prompt: "Add a Javadoc comment to DelaysController that says what it does." }

@@ -6,6 +6,20 @@ import { AGENT_MODELS } from '../config';
 import type { AgentInput, AgentRun } from '../types/agent';
 import { exec, git, label } from './exec';
 
+// The eval tasks, with their hidden tests and the judge's cases, are in the harness's checkout, not in the
+// copies the evals run in. The agent has no use for them, so it can't read them. denyRead needs the real path: the
+// harness runs from your checkout, so it is found from this file. denyRead covers what the agent runs in the shell,
+// the profile's permission rule the Read tool.
+const EVALS = path.resolve(__dirname, '../../evals');
+
+// The sandbox profile as the agent gets it: the profile's file, and the evals folder out of reach
+export function sandboxSettings(profile: string): string {
+  const settings = JSON.parse(profile);
+  const filesystem = settings.sandbox?.filesystem ?? {};
+  const denyRead: string[] = filesystem.denyRead ?? [];
+  return JSON.stringify({ ...settings, sandbox: { ...settings.sandbox, filesystem: { ...filesystem, denyRead: [...denyRead, EVALS] } } });
+}
+
 // One headless agent run with a fresh context, inside the sandbox. It works in workDir, a worktree. The
 // sandbox profile comes from your checkout (repoDir), so the agent can't loosen it for its next run.
 // claude answers in stream-json, one event per line: its answer, what it cost and its model are in there.
@@ -17,7 +31,7 @@ export async function runAgent({ repoDir, workDir = repoDir, agent, mode, model,
     await git(workDir, 'clean', '-fd');
   }
 
-  const sandbox = await readFile(path.join(repoDir, '.harness/sandbox/no-network.json'), 'utf8');
+  const sandbox = sandboxSettings(await readFile(path.join(repoDir, '.harness/sandbox/no-network.json'), 'utf8'));
   const modelArgs = model ? ['--model', AGENT_MODELS[agent][model]] : [];
   const stream = ['--output-format', 'stream-json', '--verbose'];
   const commands: Record<string, [string, string[]]> = {

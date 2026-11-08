@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Skill loaded: does the agent load a skill when it should, and only then?   `task evals:skills`
+#
+# What is tested
+#   The `description` of each skill in .agents/skills/<skill>/SKILL.md. The agent picks a skill by that text
+#   alone, so a description that is too broad loads the skill for everything, and one that is too narrow never.
+#   Not tested: whether a skill that loaded makes the agent do good work. That is what implement.yaml tests.
+#
+# A case
+#   A prompt, and whether one skill should load for it (`loads: true` or `false`), in skill-loaded/<skill>.yaml,
+#   a file per skill. No prompt names a skill. The ones that shouldn't load it are near misses: they
+#   share words with the skill, but need something else.
+#
+# A run
+#   The agent gets the prompt in your checkout as it is, uncommitted changes to the skills too, on the model
+#   pinned below, read-only, for at most 10 turns. A skill loads in the first turns, so there is no need to let
+#   it finish the task. The agent is Claude Code through the Claude Agent SDK, or GitHub Copilot CLI
+#   (lib/copilot.ts) when you picked Copilot in flows watch or set AGENT=copilot: `task evals:skills` runs
+#   only the provider of your agent.
+#
+# Passes when
+#   Plain code, no judge, looks at the agent's tool calls. For `loads: true` they have a `Skill` call for that
+#   skill or a read of its SKILL.md; for `loads: false` they have neither.
+#
+# Numbers
+#   Every case runs 3 times. The report shows each case's runs, pass@k (at least one run right) and pass^k (all
+#   runs right). promptfoo adds two shares of right runs: "loads when it should", low for a description that's
+#   too narrow, and "stays out when it shouldn't", low for one that's too broad.
+#
+# Not covered
+#   Skills the harness starts itself (`disable-model-invocation: true`) have nothing to route.
+description: Skill loaded
+
+prompts:
+  - '{{prompt}}'
+
+providers:
+  - id: anthropic:claude-agent-sdk
+    label: claude-code
+    config:
+      apiKeyRequired: false # your Claude Code login, or the agent token in CLAUDE_CODE_OAUTH_TOKEN
+      # Pinned, so the runs compare. The model decides too: with sonnet, testing doesn't load for a bug fix.
+      model: opus
+      working_dir: ../..
+      setting_sources: [project] # the skills in .claude/skills, a link to .agents/skills
+      skills: all
+      # Read-only, and only its first turns: that's where it decides which skills to load
+      max_turns: 10
+  - id: file://lib/copilot.ts
+    label: copilot
+    config:
+      # Pinned like Claude's: the strongest model Copilot offers every account (AGENT_MODELS in src/config.ts)
+      model: gpt-6.1-sol
+      max_turns: 10
+
+tests: file://skill-loaded/*.yaml
+
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://lib/loads-skill.ts
+      # The share of right runs, apart for the cases that should load a skill and for the near misses:
+      # the first says whether a description is too narrow, the second whether it is too broad
+      metric: "{% if loads %}loads when it should{% else %}stays out when it shouldn't{% endif %}"
+
+evaluateOptions:
+  repeat: 3
+  maxConcurrency: 6
+
+extensions:
+  - file://lib/report.ts:afterAll
+
+sharing: false

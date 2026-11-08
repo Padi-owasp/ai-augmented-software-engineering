@@ -2,7 +2,7 @@
   "name": "flows",
   "version": "1.0.0",
   "private": true,
-  "description": "The unattended agent workflows of Labs 8-12 (the pipeline, Ralph loop, orchestration) on Temporal",
+  "description": "The unattended agent workflows of Labs 8-13 (the pipeline, Ralph loop, orchestration) on Temporal, and their evals with promptfoo",
   "bin": {
     "flows": "bin/flows"
   },
@@ -19,8 +19,10 @@
     "tsx": "^4.23.0"
   },
   "devDependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.303",
     "@temporalio/testing": "^1.24.0",
     "@types/node": "^24.0.0",
+    "promptfoo": "0.124.1",
     "typescript": "^5.9.0"
   },
   "engines": {
