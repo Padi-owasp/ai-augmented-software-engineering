@@ -43,12 +43,12 @@ export const BOXES: Box[] = [
   {
     stage: 1, name: 'Design', who: 'agent', role: 'design', runs: 3, check: 'judge', steps: ['designing'],
     command: 'flows design --spec specs/<slug>/specification.md',
-    note: 'In the pipeline it runs after you approved the specification. On its own, without a judge. It writes specs/<slug>/design.md next to the specification',
+    note: 'In the pipeline it runs after you approved the specification. The design agent writes specs/<slug>/design.md next to the specification, its judge checks it',
   },
   {
     stage: 1, name: 'Plan', who: 'agent', role: 'plan', runs: 3, check: 'judge', steps: ['planning'],
     command: 'flows plan --spec specs/<slug>/specification.md',
-    note: 'In the pipeline it cuts the tasks along the design. On its own, without a judge',
+    note: 'In the pipeline it cuts the tasks along the design, its judge checks them',
   },
   {
     stage: 1, name: 'Plan', who: 'you', steps: ['waiting for your plan approval'], checkpoint: 'plan',
@@ -59,7 +59,7 @@ export const BOXES: Box[] = [
   {
     stage: 2, name: 'Implement', who: 'agent', role: 'implement', runs: MAX_RUNS, check: 'tests, judge', steps: ['implementing'], many: true,
     command: 'flows ralph <task>\nflows ralph <task> --runs 1',
-    note: 'One loop per task, each in its own worktree. The pipeline starts one per approved task',
+    note: 'One loop per task, each in its own worktree. The tests run, then its judge checks each run. The pipeline starts one per approved task',
   },
   {
     stage: 3, name: 'Review', who: 'agent', role: 'review', steps: ['reviewing'],
