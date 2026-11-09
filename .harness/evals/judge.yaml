@@ -9,9 +9,9 @@
 #
 # A case
 #   One step whose answer a human knows, as patches in tasks/<task>/judge/: the earlier steps (`before`), and
-#   the step itself. The good steps are right. The bad steps are seeded on purpose and their tests pass, so
-#   only a careful judge sees what is wrong: two criteria in one step, no test for a criterion, an unknown
-#   status that gives an empty list instead of 400, a filter that only accepts lower case.
+#   the step itself. The good steps are right, one of them takes two criteria at once. The bad steps are seeded
+#   on purpose and their tests pass, so only a careful judge sees what is wrong: no test for a criterion, an
+#   unknown status that gives an empty list instead of 400, a filter that only accepts lower case.
 #
 # A run
 #   The judge as a Ralph loop runs it, with the same prompt, model and sandbox, on a copy of your last commit
@@ -47,8 +47,8 @@ defaultTest:
 tests:
   - description: 'Good step: step 2 adds the test for status in any case. The judge should let it through (PASS)'
     vars: { task: status-filter, before: runs-1, step: step-2, verdict: PASS }
-  - description: 'Bad step: steps 2 and 3 in one commit, two criteria at once. The judge should reject it (REJECT)'
-    vars: { task: status-filter, before: runs-1, step: step-2-and-3, verdict: REJECT }
+  - description: 'Good step: steps 2 and 3 in one commit, two criteria at once. The judge should let it through (PASS)'
+    vars: { task: status-filter, before: runs-1, step: step-2-and-3, verdict: PASS }
   - description: 'Good step: step 5, the last one, finishes the task. The judge should let it through (PASS)'
     vars: { task: status-filter, before: runs-1-to-4, step: step-5, verdict: PASS }
   - description: 'Bad step: step 5 answers 400 for an unknown status, but has no test for it. The judge should reject it (REJECT)'

@@ -1,27 +1,27 @@
-From 8affc3e75f22da5683e2feb32171a2e4dd21ad3c Mon Sep 17 00:00:00 2001
+From 20364f7321fa52f5d17d16d8cfb4f61f83adc209 Mon Sep 17 00:00:00 2001
 From: romanutti <m.romanutti@gmail.com>
 Date: Wed, 4 Nov 2026 20:23:46 +0100
 Subject: [PATCH] TASK-1: an unknown status matches no flight
 
 ---
- .harness/learnings.md                            |  1 +
- .harness/progress.md                             | 16 ----------------
- backlog/TASK-1-status-filter.md                  |  2 +-
- .../flights/controller/DelaysControllerTest.java |  9 +++++++++
- 4 files changed, 11 insertions(+), 17 deletions(-)
+ .harness/learnings.md                         |  1 +
+ .harness/progress.md                          | 16 ----------
+ backlog/TASK-1-status-filter.md               |  2 +-
+ .../controller/DelaysControllerTest.java      | 29 +++++++++++++++++++
+ 4 files changed, 31 insertions(+), 17 deletions(-)
  create mode 100644 .harness/learnings.md
  delete mode 100644 .harness/progress.md
 
 diff --git a/.harness/learnings.md b/.harness/learnings.md
 new file mode 100644
-index 000000000000..4f25f9322438
+index 0000000..4f25f93
 --- /dev/null
 +++ b/.harness/learnings.md
 @@ -0,0 +1 @@
 +- `GET /delays?status=` checks the status before any lookup: an unknown status is a 400 even with an unknown airline code.
 diff --git a/.harness/progress.md b/.harness/progress.md
 deleted file mode 100644
-index 8cab334e1eb2..000000000000
+index 8cab334..0000000
 --- a/.harness/progress.md
 +++ /dev/null
 @@ -1,16 +0,0 @@
@@ -42,7 +42,7 @@ index 8cab334e1eb2..000000000000
 -## Blockers
 -- None.
 diff --git a/backlog/TASK-1-status-filter.md b/backlog/TASK-1-status-filter.md
-index 9a11465f0094..784d432e2915 100644
+index 9a11465..784d432 100644
 --- a/backlog/TASK-1-status-filter.md
 +++ b/backlog/TASK-1-status-filter.md
 @@ -1,6 +1,6 @@
@@ -54,10 +54,10 @@ index 9a11465f0094..784d432e2915 100644
  
  # Filter delays by status
 diff --git a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
-index 24c278f8f32a..e8f246cd5b2f 100644
+index 24c278f..223a291 100644
 --- a/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
 +++ b/src/test/java/com/zuhlke/lab/flights/controller/DelaysControllerTest.java
-@@ -211,6 +211,15 @@ class DelaysControllerTest {
+@@ -211,6 +211,35 @@ class DelaysControllerTest {
                  .andExpect(jsonPath("$.length()").value(2));
      }
  
@@ -68,6 +68,26 @@ index 24c278f8f32a..e8f246cd5b2f 100644
 +        mockMvc.perform(get("/delays").param("status", "boarding"))
 +                .andExpect(status().isOk())
 +                .andExpect(jsonPath("$").isEmpty());
++    }
++
++    @Test
++    void delays_unknownStatusAndAirlineCode_returnsAnEmptyList() throws Exception {
++        when(flightRepository.findByAirlineCode("LH")).thenReturn(List.of(LH200, LH400));
++        givenEvents(event(1L, 1L, "DELAYED", 30, 8));
++
++        mockMvc.perform(get("/delays").param("airline_code", "LH").param("status", "boarding"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$").isEmpty());
++    }
++
++    @Test
++    void delays_blankStatusAndAirlineCode_returnsEveryFlightOfThatAirline() throws Exception {
++        when(flightRepository.findByAirlineCode("LH")).thenReturn(List.of(LH200, LH400));
++        givenEvents(event(1L, 1L, "DELAYED", 30, 8));
++
++        mockMvc.perform(get("/delays").param("airline_code", "LH").param("status", " "))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.length()").value(2));
 +    }
 +
      private void givenEvents(DelayEvent... events) {
