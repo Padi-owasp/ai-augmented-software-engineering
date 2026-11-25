@@ -45,7 +45,7 @@ providers:
       setting_sources: [project] # the skills in .claude/skills, a link to .agents/skills
       skills: all
       # Read-only, and only its first turns: that's where it decides which skills to load
-      max_turns: 10
+      max_turns: 30 # at 10 the SDK throws "Reached maximum number of turns" and the case errors, losing the tool calls
   - id: file://lib/copilot.ts
     label: copilot
     config:
