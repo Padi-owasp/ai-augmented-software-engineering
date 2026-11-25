@@ -106,7 +106,7 @@ tasks:
     dir: .harness
     env: { PROMPTFOO_DISABLE_TELEMETRY: "1", PROMPTFOO_DISABLE_UPDATE: "1" }
     cmds:
-      - npx --no-install promptfoo view --yes
+      - npx --no-install promptfoo view -n
 
   "lab/*":
     desc: "Switch to lab. Example: task lab/hooks"
